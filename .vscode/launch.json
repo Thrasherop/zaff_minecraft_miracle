@@ -1,0 +1,25 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Mvn Clean Package (Direct)",
+            "type": "node",
+            "request": "launch",
+            "runtimeExecutable": "mvn",
+            "runtimeArgs": [
+                "clean",
+                "package"
+            ],
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+        {
+            "name": "Mvn Clean Package (via Task)",
+            "type": "java",
+            "request": "launch",
+            "mainClass": "",
+            "preLaunchTask": "mvn-clean-package"
+        }
+    ]
+}
+

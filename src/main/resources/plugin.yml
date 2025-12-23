@@ -1,0 +1,15 @@
+main: dev.thrasherop.zaffchrimis.zaffchrimis
+version: 1.0.0
+name: zaffchrimis
+author: Thrasherop
+api-version: 1.13
+commands:
+  zaff:
+    description: Manage zaff authorized users
+    usage: /zaff add|remove|list [player]
+  invtest:
+    description: Inventory profile test commands (OP-only)
+    usage: /invtest save|load|switch|swap|listprofiles|listhistory ...
+  getinvprofile:
+    description: Show the current active inventory profile (state)
+    usage: /getinvprofile [player]
