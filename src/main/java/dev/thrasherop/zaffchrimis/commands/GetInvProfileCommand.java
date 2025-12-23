@@ -1,5 +1,6 @@
 package dev.thrasherop.zaffchrimis.commands;
 
+import dev.thrasherop.zaffchrimis.config.Config;
 import dev.thrasherop.zaffchrimis.inventories.InventoryProfileManager;
 import dev.thrasherop.zaffchrimis.utils.Utils;
 import org.bukkit.Bukkit;
@@ -40,7 +41,24 @@ public class GetInvProfileCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         Player target;
 
+        // Access control: only "authorized_users_of_zaff" may use this command (console allowed).
+        if (sender instanceof Player) {
+            Player p = (Player) sender;
+            boolean authorized = false;
+            for (String name : Config.getInstance().getAuthorizedUsersOfZaff()) {
+                if (name != null && name.equalsIgnoreCase(p.getName())) {
+                    authorized = true;
+                    break;
+                }
+            }
+            if (!authorized) {
+                sender.sendMessage(Utils.colorize(PREFIX + "&cYou are not authorized to use this command."));
+                return true;
+            }
+        }
+
         if (args.length >= 1) {
+            // Still require OP to query other players, in addition to being authorized above.
             if (!sender.isOp()) {
                 sender.sendMessage(Utils.colorize(PREFIX + "&cYou must be a server operator to check other players."));
                 return true;

@@ -91,10 +91,10 @@ Shows the player’s current active inventory profile (restart-safe).
 
 ### Usage
 
-- **Players**: `/getinvprofile`
+- **Authorized users** (must be listed in `authorized_users_of_zaff`): `/getinvprofile`
   - prints your active profile
-- **OPs**: `/getinvprofile <player>`
-  - prints another online player’s active profile
+- **Authorized OPs**: `/getinvprofile <player>`
+  - prints another online player’s active profile (must be online)
 - **Console**: `/getinvprofile <player>`
 
 
