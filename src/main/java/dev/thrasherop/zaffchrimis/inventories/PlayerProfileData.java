@@ -3,6 +3,21 @@ package dev.thrasherop.zaffchrimis.inventories;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * JSON-serializable snapshot of a player's "profile state".
+ *
+ * <p><b>Purpose</b>: store separate inventories (and related player state) for different contexts
+ * such as "survival" vs "creative".</p>
+ *
+ * <p><b>Storage</b>: managed by {@link InventoryProfileManager} in:
+ * {@code plugins/zaffchrimis/inventories/<uuid>/<profile>.json}</p>
+ *
+ * <p><b>Notes</b>:
+ * <ul>
+ *   <li>Inventories are stored as Base64 Bukkit serialization strings.</li>
+ *   <li>Extra fields allow future migrations via {@link #version}.</li>
+ * </ul>
+ */
 public class PlayerProfileData {
 
     // Increment if you ever need to migrate formats later.
@@ -36,6 +51,11 @@ public class PlayerProfileData {
     // Potion effects
     public List<PotionEffectData> potion_effects = new ArrayList<>();
 
+    /**
+     * JSON-friendly representation of a potion effect.
+     *
+     * <p><b>type</b> is stored as a namespaced key string (e.g. {@code minecraft:speed}).</p>
+     */
     public static class PotionEffectData {
         // Stored as NamespacedKey string, e.g. "minecraft:speed"
         public String type = "";

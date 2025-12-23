@@ -15,6 +15,23 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Plugin configuration singleton backed by {@code config.json} inside the plugin data folder.
+ *
+ * <p><b>Storage</b>: {@code plugins/zaffchrimis/config.json}</p>
+ *
+ * <p><b>Responsibilities</b>:
+ * <ul>
+ *   <li>Load config on startup (create default file if missing)</li>
+ *   <li>Save updates back to disk</li>
+ *   <li>Expose strongly-typed accessors for config fields</li>
+ * </ul>
+ *
+ * <p><b>Current fields</b>:
+ * <ul>
+ *   <li>{@code authorized_users_of_zaff}: string array of usernames</li>
+ * </ul>
+ */
 public class Config {
     private static Config instance;
 
@@ -34,6 +51,12 @@ public class Config {
     private Config() {
     }
 
+    /**
+     * Initializes this config instance.
+     *
+     * <p><b>Inputs</b>: the plugin instance (used for data folder path + logging)</p>
+     * <p><b>Side effects</b>: creates the plugin data folder and {@code config.json} if missing</p>
+     */
     public void initialize(JavaPlugin plugin) {
         this.plugin = plugin;
         this.configPath = plugin.getDataFolder().toPath().resolve("config.json");
@@ -57,11 +80,21 @@ public class Config {
         load();
     }
 
+    /**
+     * Reloads configuration from disk.
+     *
+     * <p><b>Side effects</b>: overwrites in-memory config with file contents</p>
+     */
     public void reload() {
         ensureInitialized();
         load();
     }
 
+    /**
+     * Saves the current in-memory config to disk.
+     *
+     * <p><b>Side effects</b>: writes {@code config.json} (pretty-printed JSON)</p>
+     */
     public void save() {
         ensureInitialized();
 
@@ -72,6 +105,11 @@ public class Config {
         }
     }
 
+    /**
+     * Returns the configured list of usernames authorized for "zaff" features.
+     *
+     * <p><b>Returns</b>: immutable view of the list (never {@code null})</p>
+     */
     public List<String> getAuthorizedUsersOfZaff() {
         ensureInitialized();
         if (data.authorized_users_of_zaff == null) {
@@ -80,6 +118,12 @@ public class Config {
         return Collections.unmodifiableList(data.authorized_users_of_zaff);
     }
 
+    /**
+     * Adds a username to {@code authorized_users_of_zaff} and immediately saves.
+     *
+     * <p><b>Inputs</b>: {@code username} (trimmed; must not be blank)</p>
+     * <p><b>Returns</b>: {@code true} if added, {@code false} if invalid or already present</p>
+     */
     public boolean addAuthorizedUserOfZaff(String username) {
         ensureInitialized();
         if (username == null) return false;
@@ -96,6 +140,12 @@ public class Config {
         return true;
     }
 
+    /**
+     * Removes a username from {@code authorized_users_of_zaff} and saves if removal occurred.
+     *
+     * <p><b>Inputs</b>: {@code username} (exact match)</p>
+     * <p><b>Returns</b>: {@code true} if removed, {@code false} if not present</p>
+     */
     public boolean removeAuthorizedUserOfZaff(String username) {
         ensureInitialized();
         if (username == null) return false;

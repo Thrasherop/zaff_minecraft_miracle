@@ -14,6 +14,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Implements {@code /getinvprofile}.
+ *
+ * <p><b>Purpose</b>: display the player's currently active inventory profile as persisted in
+ * {@code inventories/<uuid>/state.json}.</p>
+ *
+ * <p><b>Access</b>:
+ * <ul>
+ *   <li>Players can query their own profile (no args).</li>
+ *   <li>OPs can query other online players by name.</li>
+ *   <li>Console must provide a player name.</li>
+ * </ul>
+ */
 public class GetInvProfileCommand implements CommandExecutor, TabCompleter {
 
     private static final String PREFIX = "&7[&binv&7] &r";

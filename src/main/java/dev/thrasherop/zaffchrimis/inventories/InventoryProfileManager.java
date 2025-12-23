@@ -31,6 +31,26 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
 
+/**
+ * Inventory/profile persistence and switching system.
+ *
+ * <p><b>Purpose</b>: maintain multiple independent "inventory profiles" per player UUID (e.g. survival vs creative),
+ * including inventory, armor, offhand, ender chest, XP, health/absorption, food/saturation, potion effects, and selected hotbar slot.</p>
+ *
+ * <p><b>Storage layout</b> (plugin data folder):
+ * <ul>
+ *   <li>{@code inventories/<uuid>/<profile>.json}: current snapshot for the profile</li>
+ *   <li>{@code inventories/<uuid>/<profile>_history/<epochMillis>.json}: rolling history (latest 50)</li>
+ *   <li>{@code inventories/<uuid>/state.json}: persisted active profile name (restart-safe)</li>
+ * </ul>
+ *
+ * <p><b>Concurrency</b>:
+ * <ul>
+ *   <li>Per-player lock (UUID) prevents interleaving save/load/switch operations.</li>
+ *   <li>Disk IO runs on a dedicated single-thread executor.</li>
+ *   <li>Capturing and applying inventory state always happens on the server main thread.</li>
+ * </ul>
+ */
 public class InventoryProfileManager {
     private static InventoryProfileManager instance;
 

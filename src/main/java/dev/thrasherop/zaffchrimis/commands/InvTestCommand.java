@@ -15,6 +15,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * Implements {@code /invtest} (OP-only) which provides manual testing utilities for the inventory/profile system.
+ *
+ * <p><b>Purpose</b>: allow validating save/load/switch behavior without teleport/region logic.</p>
+ *
+ * <p><b>Access</b>: OP-only</p>
+ *
+ * <p><b>Outputs</b>: chat messages (success/failure). Disk IO runs async; inventory apply occurs on main thread.</p>
+ */
 public class InvTestCommand implements CommandExecutor, TabCompleter {
 
     private static final String PREFIX = "&7[&binvtest&7] &r";

@@ -11,6 +11,20 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Implements the {@code /zaff} command.
+ *
+ * <p><b>Purpose</b>: manage the {@code authorized_users_of_zaff} list in {@code config.json}.</p>
+ *
+ * <p><b>Access</b>: OP-only</p>
+ *
+ * <p><b>Subcommands</b>:
+ * <ul>
+ *   <li>{@code /zaff add <player>}</li>
+ *   <li>{@code /zaff remove <player>}</li>
+ *   <li>{@code /zaff list}</li>
+ * </ul>
+ */
 public class ZaffCommand implements CommandExecutor, TabCompleter {
 
     private static final String PREFIX = "&7[&czaff&7] &r";

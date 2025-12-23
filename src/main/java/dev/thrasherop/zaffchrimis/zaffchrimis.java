@@ -7,6 +7,16 @@ import dev.thrasherop.zaffchrimis.commands.ZaffCommand;
 import dev.thrasherop.zaffchrimis.commands.InvTestCommand;
 import dev.thrasherop.zaffchrimis.commands.GetInvProfileCommand;
 
+/**
+ * Main Bukkit plugin entrypoint.
+ *
+ * <p><b>Responsibilities</b>:
+ * <ul>
+ *   <li>Initialize managers/singletons</li>
+ *   <li>Register event listeners</li>
+ *   <li>Register command executors/tab completers</li>
+ * </ul>
+ */
 public class zaffchrimis extends JavaPlugin {
     
     @Override

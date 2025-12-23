@@ -4,6 +4,12 @@ import dev.thrasherop.zaffchrimis.config.Config;
 import dev.thrasherop.zaffchrimis.inventories.InventoryProfileManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
+/**
+ * Lightweight singleton responsible for initializing other plugin managers/singletons.
+ *
+ * <p><b>Inputs</b>: the plugin instance (for data folder access + scheduler + logging)</p>
+ * <p><b>Side effects</b>: initializes {@link Config} and {@link InventoryProfileManager}</p>
+ */
 public class PluginManager {
     private static PluginManager instance;
     
