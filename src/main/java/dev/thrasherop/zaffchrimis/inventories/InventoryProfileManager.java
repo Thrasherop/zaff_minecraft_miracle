@@ -579,7 +579,6 @@ public class InventoryProfileManager {
         // We only *copy* map items into the target profile during switching.
         collectMaps(contents, maps);
         collectMaps(offhand, maps);
-        collectMaps(ender, maps);
 
         data.inventory_base64 = InventorySerialization.itemStacksToBase64(contents);
         data.armor_base64 = InventorySerialization.itemStacksToBase64(armor);
@@ -653,7 +652,7 @@ public class InventoryProfileManager {
     }
 
     /**
-     * Merges carried map items into the target profile (inventory -> offhand -> ender chest).
+     * Merges carried map items into the target profile (inventory -> offhand).
      *
      * <p><b>Returns</b>: leftover map items that could not fit anywhere (may be empty).</p>
      */
@@ -666,16 +665,13 @@ public class InventoryProfileManager {
         // Inventory first
         ItemStack[] inv = InventorySerialization.itemStacksFromBase64(target.inventory_base64);
         if (inv.length == 0) inv = new ItemStack[41];
-        // Offhand / ender are read below; build an "already have" set now.
+        // Offhand is read below; build an "already have" set now.
         ItemStack[] off = InventorySerialization.itemStacksFromBase64(target.offhand_base64);
         if (off.length == 0) off = new ItemStack[1];
-        ItemStack[] ender = InventorySerialization.itemStacksFromBase64(target.enderchest_base64);
-        if (ender.length == 0) ender = new ItemStack[27];
 
         Set<Integer> existingMapIds = new HashSet<>();
         collectExistingMapIds(existingMapIds, inv);
         collectExistingMapIds(existingMapIds, off);
-        collectExistingMapIds(existingMapIds, ender);
 
         for (ItemStack it : carry) {
             Integer id = getMapId(it);
@@ -694,12 +690,6 @@ public class InventoryProfileManager {
                 off[0] = remaining.remove(0);
             }
             target.offhand_base64 = InventorySerialization.itemStacksToBase64(off);
-        }
-
-        // Ender chest last (still "with the player" but profiled)
-        if (!remaining.isEmpty()) {
-            remaining = fillIntoFirstEmpty(ender, remaining);
-            target.enderchest_base64 = InventorySerialization.itemStacksToBase64(ender);
         }
 
         return remaining;

@@ -109,7 +109,7 @@ Toggles an authorized player between `survival` and `creative`.
   - teleports to the other profile’s last known location (if present)
   - otherwise teleports to the fallback location in `default_locations.json`
   - carries map items between profiles and (if crossing worlds) copies `map_#.dat` data so artwork comes with you
-  - if the destination profile has no space (inventory/offhand/ender), extra map copies are skipped (you’ll need to free space and toggle again)
+  - if the destination profile has no space (inventory/offhand), extra map copies are skipped (you’ll need to free space and toggle again)
 
 ### Examples
 

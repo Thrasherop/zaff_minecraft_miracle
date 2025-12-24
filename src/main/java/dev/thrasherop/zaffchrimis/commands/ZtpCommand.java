@@ -167,7 +167,6 @@ public class ZtpCommand implements CommandExecutor, TabCompleter {
         Set<Integer> ids = new HashSet<>();
         addMapIds(ids, player.getInventory().getContents());
         addMapIds(ids, player.getInventory().getExtraContents());
-        addMapIds(ids, player.getEnderChest().getContents());
         return ids;
     }
 
