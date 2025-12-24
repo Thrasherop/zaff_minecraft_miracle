@@ -20,6 +20,9 @@ This repo currently contains the **inventory/profile management infrastructure**
   - **Per-player locking**: prevents interleaved saves/loads/swaps for the same UUID
   - **History**: keeps the most recent **50** snapshots per profile
   - **Restart-safe active state**: persists active profile in `state.json`
+  - **Map artwork carryover**:
+    - map items are carried between profiles during profile switching
+    - if switching between different worlds (via `/ztp`), the plugin copies missing `map_#.dat` files between world `data/` folders so maps render correctly
 
 ## File layout (plugin data folder)
 
@@ -36,6 +39,9 @@ When the plugin runs, it writes files under:
 
 - **`plugins/zaffchrimis/inventories/<uuid>/state.json`**
   - The player’s current active profile (restart-safe)
+
+- **`plugins/zaffchrimis/default_locations.json`**
+  - Fallback teleport locations for `survival` and `creative` (used by `/ztp` when a profile has no last location)
 
 ## Commands
 

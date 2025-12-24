@@ -6,6 +6,7 @@ import dev.thrasherop.zaffchrimis.listeners.PlayerListener;
 import dev.thrasherop.zaffchrimis.commands.ZaffCommand;
 import dev.thrasherop.zaffchrimis.commands.InvTestCommand;
 import dev.thrasherop.zaffchrimis.commands.GetInvProfileCommand;
+import dev.thrasherop.zaffchrimis.commands.ZtpCommand;
 
 /**
  * Main Bukkit plugin entrypoint.
@@ -51,6 +52,14 @@ public class zaffchrimis extends JavaPlugin {
             getCommand("getinvprofile").setTabCompleter(getInvProfile);
         } else {
             getLogger().severe("Command 'getinvprofile' is missing from plugin.yml; cannot register executor.");
+        }
+
+        ZtpCommand ztp = new ZtpCommand(this);
+        if (getCommand("ztp") != null) {
+            getCommand("ztp").setExecutor(ztp);
+            getCommand("ztp").setTabCompleter(ztp);
+        } else {
+            getLogger().severe("Command 'ztp' is missing from plugin.yml; cannot register executor.");
         }
         
         getLogger().info("zaffchrimis has been enabled!");

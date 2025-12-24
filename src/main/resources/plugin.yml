@@ -13,3 +13,6 @@ commands:
   getinvprofile:
     description: Show the current active inventory profile (state)
     usage: /getinvprofile [player]
+  ztp:
+    description: Toggle between survival and creative areas (authorized users only)
+    usage: /ztp

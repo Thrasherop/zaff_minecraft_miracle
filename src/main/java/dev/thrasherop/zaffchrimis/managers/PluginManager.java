@@ -2,6 +2,7 @@ package dev.thrasherop.zaffchrimis.managers;
 
 import dev.thrasherop.zaffchrimis.config.Config;
 import dev.thrasherop.zaffchrimis.inventories.InventoryProfileManager;
+import dev.thrasherop.zaffchrimis.locations.DefaultLocations;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -24,5 +25,6 @@ public class PluginManager {
         // Initialize your managers here
         Config.getInstance().initialize(plugin);
         InventoryProfileManager.getInstance().initialize(plugin);
+        DefaultLocations.getInstance().initialize(plugin);
     }
 }

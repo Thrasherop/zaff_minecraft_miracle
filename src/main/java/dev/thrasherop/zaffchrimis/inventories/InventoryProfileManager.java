@@ -4,7 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -23,7 +26,9 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -179,10 +184,10 @@ public class InventoryProfileManager {
         String to = normalizeProfileName(toProfile);
 
         // Snapshot current state on main thread, then do the transactional swap async.
-        return captureOnMain(player).thenApplyAsync(current -> {
+        return captureOnMainWithMapCarry(player).thenApplyAsync(result -> {
             lock.lock();
             try {
-                if (current == null) return false;
+                if (result == null || result.data == null) return false;
                 if (!player.isOnline()) return false;
 
                 String persistedActive = getActiveProfilePersistedLocked(uuid);
@@ -196,7 +201,7 @@ public class InventoryProfileManager {
                 }
 
                 // Save current into "from"
-                writeJsonAtomic(profilePath(uuid, from), current);
+                writeJsonAtomic(profilePath(uuid, from), result.data);
 
                 // Load target and apply
                 Path toFile = profilePath(uuid, to);
@@ -204,7 +209,20 @@ public class InventoryProfileManager {
                 if (target == null) {
                     if (!createTargetIfMissing) return false;
                     target = createBlank();
+                }
+
+                // Carry over map items between profiles (so custom map art can travel).
+                List<ItemStack> carryMaps = result.carryoverMaps;
+                if (carryMaps != null && !carryMaps.isEmpty()) {
+                    List<ItemStack> leftover = mergeMapCarryoverIntoProfile(target, carryMaps);
+                    // Save the updated target profile (with merged maps) before applying.
                     writeJsonAtomic(toFile, target);
+                    if (leftover != null && !leftover.isEmpty()) {
+                        // If the destination has no space, skip transferring the remaining maps.
+                    }
+                } else {
+                    // Ensure file exists if it was missing.
+                    if (!Files.exists(toFile)) writeJsonAtomic(toFile, target);
                 }
 
                 PlayerProfileData finalTarget = target;
@@ -238,10 +256,10 @@ public class InventoryProfileManager {
         ReentrantLock lock = locks.computeIfAbsent(uuid, k -> new ReentrantLock());
         String to = normalizeProfileName(toProfile);
 
-        return captureOnMain(player).thenApplyAsync(current -> {
+        return captureOnMainWithMapCarry(player).thenApplyAsync(result -> {
             lock.lock();
             try {
-                if (current == null) return false;
+                if (result == null || result.data == null) return false;
                 if (!player.isOnline()) return false;
 
                 String active = getActiveProfilePersistedLocked(uuid);
@@ -254,14 +272,14 @@ public class InventoryProfileManager {
                 if (active.equalsIgnoreCase(to)) {
                     Path toFile = profilePath(uuid, to);
                     if (!Files.exists(toFile)) {
-                        writeJsonAtomic(toFile, current);
+                        writeJsonAtomic(toFile, result.data);
                     }
                     setActiveProfilePersistedLocked(uuid, to);
                     return true;
                 }
 
                 // Save current into active
-                writeJsonAtomic(profilePath(uuid, active), current);
+                writeJsonAtomic(profilePath(uuid, active), result.data);
 
                 // Load target and apply
                 Path toFile = profilePath(uuid, to);
@@ -269,7 +287,18 @@ public class InventoryProfileManager {
                 if (target == null) {
                     if (!createTargetIfMissing) return false;
                     target = createBlank();
+                }
+
+                // Carry over map items between profiles (so custom map art can travel).
+                List<ItemStack> carryMaps = result.carryoverMaps;
+                if (carryMaps != null && !carryMaps.isEmpty()) {
+                    List<ItemStack> leftover = mergeMapCarryoverIntoProfile(target, carryMaps);
                     writeJsonAtomic(toFile, target);
+                    if (leftover != null && !leftover.isEmpty()) {
+                        // If the destination has no space, skip transferring the remaining maps.
+                    }
+                } else {
+                    if (!Files.exists(toFile)) writeJsonAtomic(toFile, target);
                 }
 
                 PlayerProfileData finalTarget = target;
@@ -393,6 +422,31 @@ public class InventoryProfileManager {
         return historyDir.resolve(s);
     }
 
+    /**
+     * Reads the profile JSON for a UUID/profile and returns its stored last location, if any.
+     *
+     * <p><b>Returns</b>: {@code null} if the profile file does not exist, is invalid, or has no location.</p>
+     */
+    public CompletableFuture<PlayerProfileData.LocationData> getLastLocationData(UUID uuid, String profileName) {
+        ensureInitialized();
+        if (uuid == null) return CompletableFuture.completedFuture(null);
+        String profile = normalizeProfileName(profileName);
+        ReentrantLock lock = locks.computeIfAbsent(uuid, k -> new ReentrantLock());
+
+        return CompletableFuture.supplyAsync(() -> {
+            lock.lock();
+            try {
+                Path file = profilePath(uuid, profile);
+                if (!Files.exists(file)) return null;
+                PlayerProfileData data = readJson(file);
+                if (data == null) return null;
+                return data.last_location;
+            } finally {
+                lock.unlock();
+            }
+        }, ioExecutor);
+    }
+
     public List<String> listProfiles(UUID uuid) {
         ensureInitialized();
         if (uuid == null) return List.of();
@@ -452,6 +506,9 @@ public class InventoryProfileManager {
         PlayerProfileData data = new PlayerProfileData();
         data.saved_at_epoch_ms = Instant.now().toEpochMilli();
 
+        // Track last known location while this profile is active.
+        data.last_location = toLocationData(player.getLocation());
+
         ItemStack[] contents = player.getInventory().getContents();
         ItemStack[] armor = player.getInventory().getArmorContents();
         ItemStack[] offhand = player.getInventory().getExtraContents(); // typically includes offhand (len 1)
@@ -490,6 +547,196 @@ public class InventoryProfileManager {
 
         return data;
     }
+
+    private static class CaptureWithMaps {
+        public final PlayerProfileData data;
+        public final List<ItemStack> carryoverMaps;
+
+        private CaptureWithMaps(PlayerProfileData data, List<ItemStack> carryoverMaps) {
+            this.data = data;
+            this.carryoverMaps = carryoverMaps;
+        }
+    }
+
+    /**
+     * Captures player state on the main thread, but strips map items from the saved profile data and returns them
+     * as a carryover list to be merged into the destination profile.
+     *
+     * <p>This allows custom map artwork created in one profile/world to be taken back to the other.</p>
+     */
+    private CaptureWithMaps captureWithMapCarry(Player player) {
+        PlayerProfileData data = new PlayerProfileData();
+        data.saved_at_epoch_ms = Instant.now().toEpochMilli();
+        data.last_location = toLocationData(player.getLocation());
+
+        ItemStack[] contents = cloneOrEmpty(player.getInventory().getContents());
+        ItemStack[] armor = cloneOrEmpty(player.getInventory().getArmorContents());
+        ItemStack[] offhand = cloneOrEmpty(player.getInventory().getExtraContents());
+        ItemStack[] ender = cloneOrEmpty(player.getEnderChest().getContents());
+
+        List<ItemStack> maps = new ArrayList<>();
+        // IMPORTANT: do NOT strip maps out of the saved profile (we want creative to keep copies).
+        // We only *copy* map items into the target profile during switching.
+        collectMaps(contents, maps);
+        collectMaps(offhand, maps);
+        collectMaps(ender, maps);
+
+        data.inventory_base64 = InventorySerialization.itemStacksToBase64(contents);
+        data.armor_base64 = InventorySerialization.itemStacksToBase64(armor);
+        data.offhand_base64 = InventorySerialization.itemStacksToBase64(offhand);
+        data.enderchest_base64 = InventorySerialization.itemStacksToBase64(ender);
+        data.held_hotbar_slot = player.getInventory().getHeldItemSlot();
+
+        data.xp_level = player.getLevel();
+        data.xp_total = player.getTotalExperience();
+        data.xp_progress = player.getExp();
+
+        data.health = player.getHealth();
+        data.absorption = player.getAbsorptionAmount();
+
+        data.food_level = player.getFoodLevel();
+        data.saturation = player.getSaturation();
+
+        Collection<PotionEffect> effects = player.getActivePotionEffects();
+        data.potion_effects = new ArrayList<>();
+        for (PotionEffect e : effects) {
+            PlayerProfileData.PotionEffectData ped = new PlayerProfileData.PotionEffectData();
+            PotionEffectType type = e.getType();
+            NamespacedKey key = type.getKey();
+            ped.type = (key != null ? key.toString() : "");
+            ped.duration = e.getDuration();
+            ped.amplifier = e.getAmplifier();
+            ped.ambient = e.isAmbient();
+            ped.particles = e.hasParticles();
+            ped.icon = e.hasIcon();
+            data.potion_effects.add(ped);
+        }
+
+        return new CaptureWithMaps(data, maps);
+    }
+
+    private CompletableFuture<CaptureWithMaps> captureOnMainWithMapCarry(Player player) {
+        if (Bukkit.isPrimaryThread()) {
+            return CompletableFuture.completedFuture(player.isOnline() ? captureWithMapCarry(player) : null);
+        }
+        CompletableFuture<CaptureWithMaps> cf = new CompletableFuture<>();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) {
+                cf.complete(null);
+                return;
+            }
+            cf.complete(captureWithMapCarry(player));
+        });
+        return cf;
+    }
+
+    private static ItemStack[] cloneOrEmpty(ItemStack[] arr) {
+        if (arr == null) return new ItemStack[0];
+        return arr.clone();
+    }
+
+    private static void collectMaps(ItemStack[] items, List<ItemStack> out) {
+        if (items == null) return;
+        for (int i = 0; i < items.length; i++) {
+            ItemStack it = items[i];
+            if (isMapItem(it)) {
+                out.add(it.clone());
+            }
+        }
+    }
+
+    private static boolean isMapItem(ItemStack it) {
+        if (it == null) return false;
+        Material t = it.getType();
+        // Custom artwork is on filled maps; only carry these.
+        return t == Material.FILLED_MAP;
+    }
+
+    /**
+     * Merges carried map items into the target profile (inventory -> offhand -> ender chest).
+     *
+     * <p><b>Returns</b>: leftover map items that could not fit anywhere (may be empty).</p>
+     */
+    private List<ItemStack> mergeMapCarryoverIntoProfile(PlayerProfileData target, List<ItemStack> carry) {
+        if (carry == null || carry.isEmpty()) return List.of();
+
+        // Dedupe by map ID so repeated switching doesn't create infinite duplicates.
+        List<ItemStack> remaining = new ArrayList<>();
+
+        // Inventory first
+        ItemStack[] inv = InventorySerialization.itemStacksFromBase64(target.inventory_base64);
+        if (inv.length == 0) inv = new ItemStack[41];
+        // Offhand / ender are read below; build an "already have" set now.
+        ItemStack[] off = InventorySerialization.itemStacksFromBase64(target.offhand_base64);
+        if (off.length == 0) off = new ItemStack[1];
+        ItemStack[] ender = InventorySerialization.itemStacksFromBase64(target.enderchest_base64);
+        if (ender.length == 0) ender = new ItemStack[27];
+
+        Set<Integer> existingMapIds = new HashSet<>();
+        collectExistingMapIds(existingMapIds, inv);
+        collectExistingMapIds(existingMapIds, off);
+        collectExistingMapIds(existingMapIds, ender);
+
+        for (ItemStack it : carry) {
+            Integer id = getMapId(it);
+            if (id == null) continue;
+            if (existingMapIds.contains(id)) continue;
+            existingMapIds.add(id);
+            remaining.add(it);
+        }
+
+        remaining = fillIntoFirstEmpty(inv, remaining);
+        target.inventory_base64 = InventorySerialization.itemStacksToBase64(inv);
+
+        // Offhand next (if it's a single-slot array)
+        if (!remaining.isEmpty()) {
+            if (off.length >= 1 && (off[0] == null || off[0].getType() == Material.AIR)) {
+                off[0] = remaining.remove(0);
+            }
+            target.offhand_base64 = InventorySerialization.itemStacksToBase64(off);
+        }
+
+        // Ender chest last (still "with the player" but profiled)
+        if (!remaining.isEmpty()) {
+            remaining = fillIntoFirstEmpty(ender, remaining);
+            target.enderchest_base64 = InventorySerialization.itemStacksToBase64(ender);
+        }
+
+        return remaining;
+    }
+
+    private void collectExistingMapIds(Set<Integer> ids, ItemStack[] items) {
+        if (items == null) return;
+        for (ItemStack it : items) {
+            Integer id = getMapId(it);
+            if (id != null) ids.add(id);
+        }
+    }
+
+    private Integer getMapId(ItemStack it) {
+        if (it == null) return null;
+        if (it.getType() != Material.FILLED_MAP) return null;
+        if (!(it.getItemMeta() instanceof org.bukkit.inventory.meta.MapMeta)) return null;
+        org.bukkit.inventory.meta.MapMeta meta = (org.bukkit.inventory.meta.MapMeta) it.getItemMeta();
+        org.bukkit.map.MapView view = meta.getMapView();
+        if (view == null) return null;
+        return view.getId();
+    }
+
+    private List<ItemStack> fillIntoFirstEmpty(ItemStack[] slots, List<ItemStack> items) {
+        if (items.isEmpty()) return items;
+        List<ItemStack> remaining = new ArrayList<>(items);
+
+        for (int i = 0; i < slots.length && !remaining.isEmpty(); i++) {
+            ItemStack cur = slots[i];
+            if (cur == null || cur.getType() == Material.AIR) {
+                slots[i] = remaining.remove(0);
+            }
+        }
+
+        return remaining;
+    }
+
 
     private void apply(Player player, PlayerProfileData data) {
         // Inventories
@@ -543,6 +790,32 @@ public class InventoryProfileManager {
         }
 
         player.updateInventory();
+    }
+
+    /**
+     * Converts stored {@link PlayerProfileData.LocationData} into a Bukkit {@link Location}.
+     *
+     * <p><b>Returns</b>: {@code null} if world is missing/unloaded or data is null.</p>
+     */
+    public Location toBukkitLocation(PlayerProfileData.LocationData data) {
+        ensureInitialized();
+        if (data == null) return null;
+        if (data.world == null || data.world.isEmpty()) return null;
+        World w = Bukkit.getWorld(data.world);
+        if (w == null) return null;
+        return new Location(w, data.x, data.y, data.z, data.yaw, data.pitch);
+    }
+
+    private PlayerProfileData.LocationData toLocationData(Location loc) {
+        if (loc == null || loc.getWorld() == null) return null;
+        PlayerProfileData.LocationData out = new PlayerProfileData.LocationData();
+        out.world = loc.getWorld().getName();
+        out.x = loc.getX();
+        out.y = loc.getY();
+        out.z = loc.getZ();
+        out.yaw = loc.getYaw();
+        out.pitch = loc.getPitch();
+        return out;
     }
 
     private PlayerProfileData createBlank() {

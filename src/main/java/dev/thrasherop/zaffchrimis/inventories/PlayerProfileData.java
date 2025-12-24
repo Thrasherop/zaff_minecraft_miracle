@@ -26,6 +26,9 @@ public class PlayerProfileData {
     // For debugging / visibility.
     public long saved_at_epoch_ms = 0L;
 
+    // Last known location while this profile was active (used for /ztp toggling)
+    public LocationData last_location = null;
+
     // Inventory snapshots as Base64 Bukkit serialization
     public String inventory_base64 = "";
     public String armor_base64 = "";
@@ -50,6 +53,18 @@ public class PlayerProfileData {
 
     // Potion effects
     public List<PotionEffectData> potion_effects = new ArrayList<>();
+
+    /**
+     * JSON-friendly representation of a Bukkit location.
+     */
+    public static class LocationData {
+        public String world = "world";
+        public double x = 0.0;
+        public double y = 64.0;
+        public double z = 0.0;
+        public float yaw = 0.0f;
+        public float pitch = 0.0f;
+    }
 
     /**
      * JSON-friendly representation of a potion effect.
